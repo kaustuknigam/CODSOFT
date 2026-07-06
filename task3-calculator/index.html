@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Glass Calculator Pro - Fixed Overflow</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+body {
+  background: linear-gradient(135deg, #0f172a, #1e1b4b);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.calculator {
+  background: rgba(30, 41, 59, 0.4);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  padding: 25px;
+  border-radius: 24px;
+  width: 340px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 
+              inset 0 1px 1px rgba(255, 255, 255, 0.1);
+}
+
+.display {
+  background: rgba(0, 0, 0, 0.25);
+  padding: 20px 15px;
+  border-radius: 16px;
+  text-align: right;
+  margin-bottom: 20px;
+  min-height: 95px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  overflow: hidden; /* Prevent text spilling outside */
+}
+
+.prev {
+  color: #64748b;
+  font-size: 14px;
+  min-height: 20px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.curr {
+  color: #ffffff;
+  font-size: 32px; /* Base size, will shrink dynamically via JS */
+  font-family: 'Share Tech Mono', monospace;
+  white-space: nowrap;
+  transition: font-size 0.1s ease; /* Smooth transition when shrinking */
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+button {
+  padding: 16px;
+  border: none;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  color: #f1f5f9;
+  transition: all 0.15s ease;
+  border: 1px solid rgba(255, 255, 255, 0.02);
+  user-select: none;
+}
+
+button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+button:active {
+  background: rgba(255, 255, 255, 0.05);
+  transform: translateY(1px);
+}
+
+.operator {
+  color: #a5b4fc;
+  background: rgba(79, 70, 229, 0.15);
+}
+.operator:hover {
+  background: rgba(79, 70, 229, 0.25);
+}
+
+.equals {
+  background: #4f46e5;
+  color: white;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+}
+.equals:hover {
+  background: #6366f1;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+}
+
+.clear {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.1);
+}
+.clear:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.span2 {
+  grid-column: span 2;
+}
+</style>
+</head>
+<body>
+
+<div class="calculator">
+  <div class="display">
+    <div class="prev" id="prev"></div>
+    <div class="curr" id="curr">0</div>
+  </div>
+
+  <div class="buttons">
+    <button class="clear span2" onclick="clearAll()">AC</button>
+    <button onclick="del()">DEL</button>
+    <button class="operator" onclick="setOp('/')">÷</button>
+
+    <button onclick="num('7')">7</button>
+    <button onclick="num('8')">8</button>
+    <button onclick="num('9')">9</button>
+    <button class="operator" onclick="setOp('*')">×</button>
+
+    <button onclick="num('4')">4</button>
+    <button onclick="num('5')">5</button>
+    <button onclick="num('6')">6</button>
+    <button class="operator" onclick="setOp('-')">−</button>
+
+    <button onclick="num('1')">1</button>
+    <button onclick="num('2')">2</button>
+    <button onclick="num('3')">3</button>
+    <button class="operator" onclick="setOp('+')">+</button>
+
+    <button class="span2" onclick="num('0')">0</button>
+    <button onclick="num('.')">.</button>
+    <button class="equals" onclick="calc()">=</button>
+  </div>
+</div>
+
+<script>
+let displayValue = "0";
+let previousValue = "";
+let op = null;
+let shouldResetDisplay = false;
+
+const currElement = document.getElementById("curr");
+const prevElement = document.getElementById("prev");
+
+// Dynamic Font Resizing & Formatting Logic
+function updateDisplay() {
+  let len = displayValue.length;
+  
+  // Font-size adjustments based on number string length
+  if (len > 14) {
+    currElement.style.fontSize = "18px";
+  } else if (len > 11) {
+    currElement.style.fontSize = "22px";
+  } else if (len > 8) {
+    currElement.style.fontSize = "26px";
+  } else {
+    currElement.style.fontSize = "32px";
+  }
+
+  currElement.innerText = displayValue;
+
+  if (op !== null) {
+    let opSymbol = op === '*' ? '×' : op === '/' ? '÷' : op;
+    prevElement.innerText = `${previousValue} ${opSymbol}`;
+  } else {
+    prevElement.innerText = "";
+  }
+}
+
+// Format final results neatly to avoid overflowing limits
+function formatResult(numObj) {
+  if (isNaN(numObj)) return "Error";
+  
+  // If result is massive or extremely tiny decimal, format exponentially
+  if (Math.abs(numObj) >= 1e12 || (Math.abs(numObj) < 1e-6 && numObj !== 0)) {
+    return numObj.toExponential(6);
+  }
+  
+  // Fix JS floating-point junk (like 0.1 + 0.2) up to 10 decimal points max
+  let strResult = parseFloat(numObj.toFixed(10)).toString();
+  
+  // If it's still slightly long, clip it safe
+  if (strResult.length > 14) {
+    return strResult.substring(0, 14);
+  }
+  return strResult;
+}
+
+function num(n) {
+  if (shouldResetDisplay) {
+    displayValue = n === '.' ? '0.' : n;
+    shouldResetDisplay = false;
+    updateDisplay();
+    return;
+  }
+
+  // Strict UI limit: Max 14 digits typed in
+  if (displayValue.replace(/[^0-9]/g, "").length >= 14 && n !== '.') return;
+  if (n === '.' && displayValue.includes('.')) return;
+
+  if (displayValue === "0" && n !== '.') {
+    displayValue = n;
+  } else {
+    displayValue += n;
+  }
+  updateDisplay();
+}
+
+function setOp(chosenOp) {
+  if (displayValue === "" && previousValue === "") return;
+
+  if (op !== null && displayValue === "") {
+    op = chosenOp;
+    updateDisplay();
+    return;
+  }
+
+  if (previousValue !== "") {
+    calculateIntermediate();
+  }
+
+  op = chosenOp;
+  previousValue = displayValue;
+  displayValue = "";
+  updateDisplay();
+}
+
+function calculateIntermediate() {
+  let x = parseFloat(previousValue);
+  let y = parseFloat(displayValue || previousValue);
+  if (isNaN(x) || isNaN(y)) return;
+
+  let rawOutput = 0;
+  switch (op) {
+    case "+": rawOutput = x + y; break;
+    case "-": rawOutput = x - y; break;
+    case "*": rawOutput = x * y; break;
+    case "/":
+      if (y === 0) {
+        alert("Cannot divide by zero");
+        clearAll();
+        return;
+      }
+      rawOutput = x / y;
+      break;
+  }
+  displayValue = formatResult(rawOutput);
+  previousValue = "";
+}
+
+function calc() {
+  if (op === null || previousValue === "") return;
+  
+  calculateIntermediate();
+  op = null;
+  shouldResetDisplay = true; 
+  updateDisplay();
+}
+
+function clearAll() {
+  displayValue = "0";
+  previousValue = "";
+  op = null;
+  shouldResetDisplay = false;
+  updateDisplay();
+}
+
+function del() {
+  if (shouldResetDisplay) return;
+  
+  if (displayValue.length > 1) {
+    displayValue = displayValue.slice(0, -1);
+  } else {
+    displayValue = "0";
+  }
+  updateDisplay();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!isNaN(e.key) || e.key === ".") num(e.key);
+  if (["+", "-", "*", "/"].includes(e.key)) setOp(e.key);
+  if (e.key === "Enter" || e.key === "=") {
+    e.preventDefault();
+    calc();
+  }
+  if (e.key === "Backspace") del();
+  if (e.key === "Escape") clearAll();
+});
+</script>
+
+</body>
+</html>
